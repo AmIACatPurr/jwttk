@@ -1,18 +1,20 @@
 #!/usr/bin/env python3
 """
-JWT Auditor & Interactive Editor
-==================================
+jwttk — JWT Toolkit & Interactive Editor
+========================================
 
-Static analyzer and interactive header/payload editor for JSON Web Tokens.
-Decodes header and payload (NO secret needed, since no signature verification
-is performed) and flags common misconfigurations seen in real-world APIs
-and in the PortSwigger Web Security Academy "JWT attacks" labs.
+"This is my JWT toolkit. There are many like it, but this one is mine."
+
+Offline CLI static analyzer and interactive header/payload editor for JSON
+Web Tokens. Decodes header and payload (NO secret needed, since no signature
+verification is performed) and flags common misconfigurations seen in
+real-world APIs and in the PortSwigger Web Security Academy "JWT attacks" labs.
 
 Usage:
-    python3 jwt_auditor.py "<token>"
-    python3 jwt_auditor.py --file token.txt
-    python3 jwt_auditor.py "<token>" --no-menu
-    echo "<token>" | python3 jwt_auditor.py -
+    python3 jwttk.py "<token>"
+    python3 jwttk.py --file token.txt
+    python3 jwttk.py "<token>" --no-menu
+    echo "<token>" | python3 jwttk.py -
 
 Exit codes:
     0 = no critical findings
@@ -69,7 +71,7 @@ SEVERITY_LABEL = {
 
 @dataclass
 class Finding:
-    """Represents a single security observation from the static audit."""
+    """Represents a single security observation from token inspection."""
     severity: str   # One of OK, WARN, CRIT
     area: str       # Token section inspected ("header" or "payload")
     claim: str      # Specific field or claim name (e.g., "alg", "exp", "kid")
@@ -77,8 +79,8 @@ class Finding:
 
 
 @dataclass
-class AuditResult:
-    """Holds decoded token segments and accumulates audit findings."""
+class InspectionResult:
+    """Holds decoded token segments and accumulates inspection findings."""
     header: dict[str, Any]
     payload: dict[str, Any]
     signature_b64: str
@@ -156,7 +158,7 @@ def decode_json_segment(segment: str, name: str) -> dict[str, Any]:
 DANGEROUS_HEADER_KEYS = ("jwk", "jku", "x5u", "x5c")
 
 
-def audit_header(result: AuditResult) -> None:
+def check_header(result: InspectionResult) -> None:
     """Inspect JWT header fields for algorithm weaknesses and injection vectors."""
     header = result.header
     alg = header.get("alg")
@@ -267,7 +269,7 @@ def fmt_ts(ts: Any) -> str:
         return f"<unparseable: {ts!r}>"
 
 
-def audit_payload(result: AuditResult) -> None:
+def check_payload(result: InspectionResult) -> None:
     """Inspect JWT payload claims for expiration, scoping, PII, and privilege flags."""
     payload = result.payload
     now = int(time.time())
@@ -334,7 +336,7 @@ def audit_payload(result: AuditResult) -> None:
         except Exception:
             result.add(WARN, "payload", "iat", f"iat claim present but not a valid timestamp: {iat!r}.")
     else:
-        result.add(WARN, "payload", "iat", "No 'iat' (issued-at) claim — can't audit token age.")
+        result.add(WARN, "payload", "iat", "No 'iat' (issued-at) claim — can't check token age.")
 
     # 4. Check audience ('aud') and issuer ('iss') scoping claims
     if "aud" not in payload:
@@ -391,9 +393,9 @@ def audit_payload(result: AuditResult) -> None:
 # Terminal UI Rendering (Rich)
 # --------------------------------------------------------------------------
 
-def render(result: AuditResult, raw_token: str, out: Console = console) -> None:
+def render(result: InspectionResult, raw_token: str, out: Console = console) -> None:
     """Render decoded JWT panels, sorted findings table, and severity summary."""
-    out.rule("[bold]JWT Auditor[/bold] — static inspection & interactive editor")
+    out.rule("[bold]jwttk[/bold] — static inspection & interactive editor")
 
     out.print(Panel(Text(raw_token, overflow="fold"), title="Token", border_style="dim"))
 
@@ -443,7 +445,7 @@ def render(result: AuditResult, raw_token: str, out: Console = console) -> None:
 # Interactive Editing Menu
 # --------------------------------------------------------------------------
 
-def interactive_menu(result: AuditResult, current_token: str) -> tuple[AuditResult, str]:
+def interactive_menu(result: InspectionResult, current_token: str) -> tuple[InspectionResult, str]:
     """Provide an interactive CLI loop to edit 'sub' or 'alg' and re-encode the JWT."""
     while True:
         console.print()
@@ -451,7 +453,7 @@ def interactive_menu(result: AuditResult, current_token: str) -> tuple[AuditResu
             Panel(
                 "[bold cyan]1[/bold cyan] - Edit [bold]sub[/bold] in payload\n"
                 "[bold cyan]2[/bold cyan] - Edit [bold]alg[/bold] in header\n"
-                "[bold cyan]3[/bold cyan] - Re-run static audit & show updated token\n"
+                "[bold cyan]3[/bold cyan] - Re-run check & show updated token\n"
                 "[bold cyan]0[/bold cyan] - Exit",
                 title="Interactive JWT Menu",
                 expand=False,
@@ -486,11 +488,11 @@ def interactive_menu(result: AuditResult, current_token: str) -> tuple[AuditResu
             console.print(Panel(Text(current_token, overflow="fold"), title="Updated JWT", border_style="green"))
 
         elif choice == "3":
-            result = run_audit(current_token)
+            result = inspect_token(current_token)
             render(result, current_token)
 
         elif choice == "0":
-            result = run_audit(current_token)
+            result = inspect_token(current_token)
             console.print(Panel(Text(current_token, overflow="fold"), title="Final JWT", border_style="bold cyan"))
             break
 
@@ -501,21 +503,21 @@ def interactive_menu(result: AuditResult, current_token: str) -> tuple[AuditResu
 # Pipeline & CLI Entrypoint
 # --------------------------------------------------------------------------
 
-def run_audit(token: str) -> AuditResult:
-    """Parse raw JWT string and execute all header and payload audit rules."""
+def inspect_token(token: str) -> InspectionResult:
+    """Parse raw JWT string and execute all header and payload checks."""
     header_b64, payload_b64, sig_b64 = split_jwt(token)
     header = decode_json_segment(header_b64, "header")
     payload = decode_json_segment(payload_b64, "payload")
-    result = AuditResult(header=header, payload=payload, signature_b64=sig_b64)
-    audit_header(result)
-    audit_payload(result)
+    result = InspectionResult(header=header, payload=payload, signature_b64=sig_b64)
+    check_header(result)
+    check_payload(result)
     return result
 
 
 def main() -> int:
-    """Parse CLI arguments, execute audit/menu workflow, and return exit code."""
+    """Parse CLI arguments, execute inspection/menu workflow, and return exit code."""
     parser = argparse.ArgumentParser(
-        description="Static JWT auditor & interactive editor: decode, flag risky patterns, "
+        description="Offline JWT toolkit & interactive editor: decode, flag risky patterns, "
                     "and edit 'sub' / 'alg' interactively."
     )
     parser.add_argument(
@@ -528,7 +530,7 @@ def main() -> int:
     )
     parser.add_argument(
         "--no-menu", action="store_true",
-        help="Skip the interactive menu and exit immediately after the static audit.",
+        help="Skip the interactive menu and exit immediately after static inspection.",
     )
     parser.add_argument(
         "--json", action="store_true",
@@ -553,9 +555,9 @@ def main() -> int:
         parser.print_help()
         return 2
 
-    # Parse and audit initial token
+    # Parse and inspect initial token
     try:
-        result = run_audit(token)
+        result = inspect_token(token)
     except ValueError as e:
         err_out = console_err if args.json else console
         err_out.print(f"[bold red]Error:[/bold red] {e}")
