@@ -1,4 +1,5 @@
 # jwttk
+It is **working** but still a **WIP**
 
 > *"This is my JWT toolkit. There are many like it, but this one is mine."*
 
@@ -29,6 +30,69 @@ Designed for API security assessments and PortSwigger Web Security Academy labs,
 ## Installation
 
 ```bash
-git clone [https://github.com/AmIACatPurr/jwttk.git](https://github.com/AmIACatPurr/jwttk.git)
-cd jwttk
-pip install -r requirements.txt
+just grab jwttk.py and make sure rich is installed — no heavy setup required.
+```
+
+## Usage - Static Audit & Interactive Menu
+
+```bash
+python3 jwttk.py "<JWT_TOKEN>"
+
+───────────────────────────────── JWT Auditor — static inspection & interactive editor ─────────────────────────────────
+╭─────────────────────────────────────────────────────── Token ────────────────────────────────────────────────────────╮
+│ eyJraWQiOiIzMWU0YmQ1Yi05MWY0LTRlMzQtYTZjOS01YWQyYzA3YTMyODZiLCJhbGciOiJub25lIn0.eyJpc3MiOiJwb3J0c3dpZ2dlciIsImV4cCI6 │
+│ MTc5NjkxNDQ4Niwic3ViIjoidGVzdC11c2VyIn0.                                                                             │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭────────────────────────────────────────────────── Header (decoded) ──────────────────────────────────────────────────╮
+│ {                                                                                                                    │
+│   "kid": "31e4bd5b-91f4-4e34-a6c9-5ad2c07a3286",                                                                     │
+│   "alg": "none"                                                                                                      │
+│ }                                                                                                                    │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭───────────────────────────────────────────────── Payload (decoded) ──────────────────────────────────────────────────╮
+│ {                                                                                                                    │
+│   "iss": "portswigger",                                                                                              │
+│   "exp": 1796914486,                                                                                                 │
+│   "sub": "test-user"                                                                                                 │
+│ }                                                                                                                    │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+Note: signature segment is empty (token ends in a trailing dot).
+                                                        Findings
+┏━━━━━━━━━━┳━━━━━━━━━┳━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃ Severity ┃ Area    ┃ Claim           ┃ Detail                                                                        ┃
+┡━━━━━━━━━━╇━━━━━━━━━╇━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┩
+│ CRITICAL │ header  │ alg             │ alg is 'none' — the 'none' algorithm disables signature verification          │
+│          │         │                 │ entirely. If the server honors this, any claim can be forged with zero        │
+│          │         │                 │ knowledge of a key. (Lab: JWT authentication bypass via flawed signature      │
+│          │         │                 │ verification)                                                                 │
+├──────────┼─────────┼─────────────────┼───────────────────────────────────────────────────────────────────────────────┤
+│ WARNING  │ header  │ kid             │ kid = '31e4bd5b-91f4-4e34-a6c9-5ad2c07a3286'. Not obviously malicious, but    │
+│          │         │                 │ 'kid' is attacker-controlled input on every incoming token — verify           │
+│          │         │                 │ server-side that it's validated against an allow-list before being used to    │
+│          │         │                 │ look up a key.                                                                │
+├──────────┼─────────┼─────────────────┼───────────────────────────────────────────────────────────────────────────────┤
+│ WARNING  │ payload │ iat             │ No 'iat' (issued-at) claim — can't audit token age.                           │
+├──────────┼─────────┼─────────────────┼───────────────────────────────────────────────────────────────────────────────┤
+│ WARNING  │ payload │ aud             │ No 'aud' (audience) claim — token isn't scoped to a specific                  │
+│          │         │                 │ recipient/service.                                                            │
+├──────────┼─────────┼─────────────────┼───────────────────────────────────────────────────────────────────────────────┤
+│ OK       │ header  │ jwk/jku/x5u/x5c │ None of these embedded-key fields are present.                                │
+├──────────┼─────────┼─────────────────┼───────────────────────────────────────────────────────────────────────────────┤
+│ OK       │ payload │ exp             │ exp = 2026-12-10T14:54:46+00:00 (in the future, reasonable lifetime).         │
+├──────────┼─────────┼─────────────────┼───────────────────────────────────────────────────────────────────────────────┤
+│ OK       │ payload │ nbf             │ No 'nbf' claim (optional; not required).                                      │
+├──────────┼─────────┼─────────────────┼───────────────────────────────────────────────────────────────────────────────┤
+│ OK       │ payload │ iss             │ iss = 'portswigger'.                                                          │
+├──────────┼─────────┼─────────────────┼───────────────────────────────────────────────────────────────────────────────┤
+│ OK       │ payload │ PII/secrets     │ No obviously sensitive field names detected in the payload.                   │
+└──────────┴─────────┴─────────────────┴───────────────────────────────────────────────────────────────────────────────┘
+╭────────────────────────────────────────────────────── Summary ───────────────────────────────────────────────────────╮
+│ 1 critical · 3 warning · 5 ok                                                                                        │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+╭──────────── Interactive JWT Menu ────────────╮
+│ 1 - Edit sub in payload                      │
+│ 2 - Edit alg in header                       │
+│ 3 - Re-run static audit & show updated token │
+│ 0 - Exit                                     │
+╰──────────────────────────────────────────────╯
