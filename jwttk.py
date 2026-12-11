@@ -6,9 +6,9 @@ jwttk — JWT Toolkit & Interactive Editor
 "This is my JWT toolkit. There are many like it, but this one is mine."
 
 Offline CLI static analyzer and interactive header/payload editor for JSON
-Web Tokens. Decodes header and payload (NO secret needed, since no signature
-verification is performed) and flags common misconfigurations seen in
-real-world APIs and in the PortSwigger Web Security Academy "JWT attacks" labs.
+Web Tokens. Decodes header and payload, flags common misconfigurations seen in
+real-world APIs and in the PortSwigger Web Security Academy "JWT attacks" labs,
+and supports interactive claim editing and HMAC signing (HS256/HS384/HS512).
 
 Usage:
     python3 jwttk.py "<token>"
@@ -26,6 +26,8 @@ from __future__ import annotations
 
 import argparse
 import base64
+import hashlib
+import hmac
 import json
 import sys
 import time
@@ -62,6 +64,12 @@ SEVERITY_LABEL = {
     OK: "OK",
     WARN: "WARNING",
     CRIT: "CRITICAL",
+}
+
+HMAC_ALGS = {
+    "HS256": hashlib.sha256,
+    "HS384": hashlib.sha384,
+    "HS512": hashlib.sha512,
 }
 
 
@@ -101,7 +109,7 @@ class InspectionResult:
 
 
 # --------------------------------------------------------------------------
-# Base64URL encoding/decoding & JWT structure helpers
+# Base64URL encoding/decoding & JWT structure/signing helpers
 # --------------------------------------------------------------------------
 
 def b64url_decode(segment: str) -> bytes:
@@ -119,6 +127,18 @@ def b64url_encode(data: dict[str, Any]) -> str:
 def build_jwt(header: dict[str, Any], payload: dict[str, Any], signature_b64: str) -> str:
     """Reassemble a complete JWT string from header, payload, and signature."""
     return f"{b64url_encode(header)}.{b64url_encode(payload)}.{signature_b64}"
+
+
+def sign_jwt_hmac(header: dict[str, Any], payload: dict[str, Any], secret: str) -> str:
+    """Sign header and payload using HMAC-SHA and return unpadded Base64URL signature."""
+    alg = str(header.get("alg", "")).upper()
+    digest_fn = HMAC_ALGS.get(alg)
+    if digest_fn is None:
+        raise ValueError(f"Unsupported HMAC algorithm {alg!r}. Supported: {', '.join(HMAC_ALGS)}.")
+
+    signing_input = f"{b64url_encode(header)}.{b64url_encode(payload)}".encode("ascii")
+    sig = hmac.new(secret.encode("utf-8"), signing_input, digest_fn).digest()
+    return base64.urlsafe_b64encode(sig).rstrip(b"=").decode("ascii")
 
 
 def split_jwt(token: str) -> tuple[str, str, str]:
@@ -149,6 +169,12 @@ def decode_json_segment(segment: str, name: str) -> dict[str, Any]:
     if not isinstance(data, dict):
         raise ValueError(f"The {name} JSON is not an object ({type(data).__name__}).")
     return data
+
+
+def print_copyable_token(label: str, token: str, style: str = "bold green", out: Console = console) -> None:
+    """Print a JWT without side borders so terminal mouse selection copies cleanly."""
+    out.print(f"\n[{style}]── {label} ──[/{style}]")
+    out.print(token, soft_wrap=True)
 
 
 # --------------------------------------------------------------------------
@@ -397,7 +423,8 @@ def render(result: InspectionResult, raw_token: str, out: Console = console) -> 
     """Render decoded JWT panels, sorted findings table, and severity summary."""
     out.rule("[bold]jwttk[/bold] — static inspection & interactive editor")
 
-    out.print(Panel(Text(raw_token, overflow="fold"), title="Token", border_style="dim"))
+    print_copyable_token("Token", raw_token, style="dim", out=out)
+    out.print()
 
     header_json = json.dumps(result.header, indent=2, ensure_ascii=False)
     payload_json = json.dumps(result.payload, indent=2, ensure_ascii=False)
@@ -446,7 +473,7 @@ def render(result: InspectionResult, raw_token: str, out: Console = console) -> 
 # --------------------------------------------------------------------------
 
 def interactive_menu(result: InspectionResult, current_token: str) -> tuple[InspectionResult, str]:
-    """Provide an interactive CLI loop to edit 'sub' or 'alg' and re-encode the JWT."""
+    """Provide an interactive CLI loop to edit claims, sign with HMAC, and re-encode the JWT."""
     while True:
         console.print()
         console.print(
@@ -454,6 +481,7 @@ def interactive_menu(result: InspectionResult, current_token: str) -> tuple[Insp
                 "[bold cyan]1[/bold cyan] - Edit [bold]sub[/bold] in payload\n"
                 "[bold cyan]2[/bold cyan] - Edit [bold]alg[/bold] in header\n"
                 "[bold cyan]3[/bold cyan] - Re-run check & show updated token\n"
+                "[bold cyan]4[/bold cyan] - Sign JWT with HMAC secret (HS256/HS384/HS512)\n"
                 "[bold cyan]0[/bold cyan] - Exit",
                 title="Interactive JWT Menu",
                 expand=False,
@@ -461,7 +489,7 @@ def interactive_menu(result: InspectionResult, current_token: str) -> tuple[Insp
             )
         )
 
-        choice = Prompt.ask("Select an option", choices=["1", "2", "3", "0"], default="0")
+        choice = Prompt.ask("Select an option", choices=["1", "2", "3", "4", "0"], default="0")
 
         if choice == "1":
             current_sub = result.payload.get("sub", "<not set>")
@@ -469,7 +497,7 @@ def interactive_menu(result: InspectionResult, current_token: str) -> tuple[Insp
             result.payload["sub"] = new_sub
             current_token = build_jwt(result.header, result.payload, result.signature_b64)
             console.print(f"[green]Updated payload.sub = {new_sub!r}[/green]")
-            console.print(Panel(Text(current_token, overflow="fold"), title="Updated JWT", border_style="green"))
+            print_copyable_token("Updated JWT", current_token, style="bold green")
 
         elif choice == "2":
             current_alg = result.header.get("alg", "<not set>")
@@ -485,15 +513,25 @@ def interactive_menu(result: InspectionResult, current_token: str) -> tuple[Insp
                     result.signature_b64 = ""
             current_token = build_jwt(result.header, result.payload, result.signature_b64)
             console.print(f"[green]Updated header.alg = {new_alg!r}[/green]")
-            console.print(Panel(Text(current_token, overflow="fold"), title="Updated JWT", border_style="green"))
+            print_copyable_token("Updated JWT", current_token, style="bold green")
 
         elif choice == "3":
             result = inspect_token(current_token)
             render(result, current_token)
 
+        elif choice == "4":
+            secret = Prompt.ask("HMAC secret key")
+            try:
+                result.signature_b64 = sign_jwt_hmac(result.header, result.payload, secret)
+                current_token = build_jwt(result.header, result.payload, result.signature_b64)
+                console.print(f"[green]Signed JWT with {result.header.get('alg')}[/green]")
+                print_copyable_token("Signed JWT", current_token, style="bold green")
+            except ValueError as e:
+                console.print(f"[bold red]Error:[/bold red] {e}")
+
         elif choice == "0":
             result = inspect_token(current_token)
-            console.print(Panel(Text(current_token, overflow="fold"), title="Final JWT", border_style="bold cyan"))
+            print_copyable_token("Final JWT", current_token, style="bold cyan")
             break
 
     return result, current_token
@@ -518,7 +556,7 @@ def main() -> int:
     """Parse CLI arguments, execute inspection/menu workflow, and return exit code."""
     parser = argparse.ArgumentParser(
         description="Offline JWT toolkit & interactive editor: decode, flag risky patterns, "
-                    "and edit 'sub' / 'alg' interactively."
+                    "edit 'sub' / 'alg', and sign with HMAC interactively."
     )
     parser.add_argument(
         "token", nargs="?",
