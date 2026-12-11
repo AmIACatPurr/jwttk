@@ -6,8 +6,7 @@
 
 Designed for API security assessments and PortSwigger Web Security Academy labs, it requires no external network access and lets you inspect headers/payloads, edit claims on the fly, and sign tokens with HMAC keys right from your terminal[cite: 2].
 
-> **Status:** Working and actively evolving (WIP).
-> Thinking on how to implement hashcat to decode the secret
+> **Status:** Working and actively evolving (WIP). Exploring how to integrate `hashcat` to crack weak HMAC secrets.
 
 ---
 
