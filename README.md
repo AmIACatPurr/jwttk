@@ -4,7 +4,7 @@
 
 `jwttk` (`jwttk.py`) is a lightweight, offline CLI static analyzer and interactive editor for JSON Web Tokens (JWT) written in Python.
 
-Designed for API security assessments and PortSwigger Web Security Academy labs, it requires no external network access and lets you inspect headers/payloads, edit claims on the fly, and sign tokens with HMAC keys right from your terminal[cite: 2].
+Designed for API security assessments and PortSwigger Web Security Academy labs, it requires no external network access and lets you inspect headers/payloads, edit claims on the fly, and sign tokens with HMAC keys right from your terminal.
 
 > **Status:** Working and actively evolving (WIP). Exploring how to integrate `hashcat` to crack weak HMAC secrets.
 
@@ -13,21 +13,21 @@ Designed for API security assessments and PortSwigger Web Security Academy labs,
 ## Features
 
 ### Offline Static Security Audit
-* **Header Inspection:** Flags `alg: none` or missing `alg`, embedded or remote key parameters (`jwk`, `jku`, `x5u`, `x5c`), and suspicious path traversal (`..`, `/`, `\`) or SQL injection patterns in `kid`[cite: 2].
-* **Claims & Lifetime Checks:** Validates `exp`, `nbf`, and `iat`, warns on missing expiration or token lifetimes over 24 hours, and checks `aud` and `iss` scoping[cite: 2].
-* **Cleartext Data & Privilege Detection:** Recursively inspects nested JSON fields in the payload to flag sensitive keys (`password`, `api_key`, `ssn`, `email`, etc.) and authorization claims (`role`, `is_admin`, `scope`)[cite: 2].
+* **Header Inspection:** Flags `alg: none` or missing `alg`, embedded or remote key parameters (`jwk`, `jku`, `x5u`, `x5c`), and suspicious path traversal (`..`, `/`, `\`) or SQL injection patterns in `kid`.
+* **Claims & Lifetime Checks:** Validates `exp`, `nbf`, and `iat`, warns on missing expiration or token lifetimes over 24 hours, and checks `aud` and `iss` scoping.
+* **Cleartext Data & Privilege Detection:** Recursively inspects nested JSON fields in the payload to flag sensitive keys (`password`, `api_key`, `ssn`, `email`, etc.) and authorization claims (`role`, `is_admin`, `scope`).
 
 ### Interactive CLI Menu (Enabled by Default on TTY)
-* `1` — Edit `sub` in payload and re-encode cleanly to unpadded Base64URL[cite: 2].
-* `2` — Edit `alg` in header (with optional signature stripping when setting `none`)[cite: 2].
-* `3` — Re-run static checks and show the updated token[cite: 2].
-* `4` — Sign JWT with an HMAC secret key (`HS256`, `HS384`, `HS512`) using the header `alg`[cite: 2].
-* `0` — Exit and display the final JWT string ready to copy[cite: 2].
+* `1` — Edit `sub` in payload and re-encode cleanly to unpadded Base64URL.
+* `2` — Edit `alg` in header (with optional signature stripping when setting `none`).
+* `3` — Re-run static checks and show the updated token.
+* `4` — Sign JWT with an HMAC secret key (`HS256`, `HS384`, `HS512`) using the header `alg`.
+* `0` — Exit and display the final JWT string ready to copy.
 
 ### Pipeline & Script Friendly
-* Supports positional token input, `--file` / `-f`, `stdin` (`-`), and `--no-menu`[cite: 2].
-* Clean `--json` mode (prints JSON to `stdout` while routing the `rich` report to `stderr`)[cite: 2].
-* Standard exit codes (`0` = no critical findings, `1` = at least one critical finding, `2` = invalid input or usage error)[cite: 2].
+* Supports positional token input, `--file` / `-f`, `stdin` (`-`), and `--no-menu`.
+* Clean `--json` mode (prints JSON to `stdout` while routing the `rich` report to `stderr`).
+* Standard exit codes (`0` = no critical findings, `1` = at least one critical finding, `2` = invalid input or usage error).
 
 ---
 
