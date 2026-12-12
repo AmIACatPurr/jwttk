@@ -98,5 +98,6 @@ Note: signature segment is empty (token ends in a trailing dot).
 │ 2 - Edit alg in header                                               │
 │ 3 - Re-run check & show updated token                                │
 │ 4 - Sign JWT with HMAC secret (HS256/HS384/HS512)                    │
+│ 5 - Inject JWK & sign with generated RSA key (RS256/RS384/RS512)     │
 │ 0 - Exit                                                             │
 ╰──────────────────────────────────────────────────────────────────────╯
