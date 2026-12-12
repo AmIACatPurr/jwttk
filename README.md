@@ -8,33 +8,32 @@ Designed for API security assessments and PortSwigger Web Security Academy labs,
 
 > **Status:** Working and actively evolving (WIP). Exploring how to integrate `hashcat` to crack weak HMAC secrets.
 
----
-
 ## Features
 
 ### Offline Static Security Audit
-* **Header Inspection:** Flags `alg: none` or missing `alg`, embedded or remote key parameters (`jwk`, `jku`, `x5u`, `x5c`), and suspicious path traversal (`..`, `/`, `\`) or SQL injection patterns in `kid`.
-* **Claims & Lifetime Checks:** Validates `exp`, `nbf`, and `iat`, warns on missing expiration or token lifetimes over 24 hours, and checks `aud` and `iss` scoping.
-* **Cleartext Data & Privilege Detection:** Recursively inspects nested JSON fields in the payload to flag sensitive keys (`password`, `api_key`, `ssn`, `email`, etc.) and authorization claims (`role`, `is_admin`, `scope`).
+- **Header Inspection:** Flags `alg: none` or missing `alg`, embedded or remote key parameters (`jwk`, `jku`, `x5u`, `x5c`), and suspicious path traversal (`..`, `/`, `\`) or SQL injection patterns in `kid`.
+- **Claims & Lifetime Checks:** Validates `exp`, `nbf`, and `iat`, warns on missing expiration or token lifetimes over 24 hours, and checks `aud` and `iss` scoping.
+- **Cleartext Data & Privilege Detection:** Recursively inspects nested JSON fields in the payload to flag sensitive keys (`password`, `api_key`, `ssn`, `email`, etc.) and authorization claims (`role`, `is_admin`, `scope`).
 
 ### Interactive CLI Menu (Enabled by Default on TTY)
-* `1` — Edit `sub` in payload and re-encode cleanly to unpadded Base64URL.
-* `2` — Edit `alg` in header (with optional signature stripping when setting `none`).
-* `3` — Re-run static checks and show the updated token.
-* `4` — Sign JWT with an HMAC secret key (`HS256`, `HS384`, `HS512`) using the header `alg`.
-* `0` — Exit and display the final JWT string ready to copy.
+- `1` — Edit `sub` in payload and re-encode cleanly to unpadded Base64URL.
+- `2` — Edit `alg` in header (with optional signature stripping when setting `none`).
+- `3` — Re-run static checks and show the updated token.
+- `4` — Sign JWT with an HMAC secret key (`HS256`, `HS384`, `HS512`) using the header `alg`.
+- `5` — Generate an ephemeral 2048-bit RSA keypair, embed the public JWK into `header.jwk`, and sign the JWT (`RS256`, `RS384`, `RS512`).
+- `0` — Exit and display the final JWT string ready to copy.
 
 ### Pipeline & Script Friendly
-* Supports positional token input, `--file` / `-f`, `stdin` (`-`), and `--no-menu`.
-* Clean `--json` mode (prints JSON to `stdout` while routing the `rich` report to `stderr`).
-* Standard exit codes (`0` = no critical findings, `1` = at least one critical finding, `2` = invalid input or usage error).
+- Supports positional token input, `--file` / `-f`, `stdin` (`-`), and `--no-menu`.
+- Clean `--json` mode (prints JSON to `stdout` while routing the `rich` report to `stderr`).
+- Standard exit codes (`0` = no critical findings, `1` = at least one critical finding, `2` = invalid input or usage error).
 
 ---
 
 ## Installation
 
 ```bash
-just grab jwttk.py and make sure rich is installed — no heavy setup required.
+pip install rich cryptography
 ```
 
 ## Usage - Static Audit & Interactive Menu
